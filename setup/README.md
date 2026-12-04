@@ -39,21 +39,24 @@ the step it is on.
 
 ## 🚀 Installing It
 
-1. Cut a release, then print the script with that release's pins:
+1. Cut a release, then print the script with that release's pins, and the
+   intelligence hub's with its release's:
 
    ```bash
    git fetch --tags
-   make cloud-setup VERSION=v1.0.0
+   make cloud-setup VERSION=v1.0.0 INTELLIGENCE=v0.12.0
    ```
 
-2. Paste the output into the cloud environment's settings: open the
-   environment menu in a session's title bar, choose Edit, and put it under
-   Setup script. New sessions run it.
-3. After each new release, print it again and replace the old one.
+2. Paste the output into the cloud environment's settings, in place of
+   everything under Setup script: open the environment menu in a session's
+   title bar, choose Edit, and replace it. New sessions run it.
+3. After a new release of either, print it again and replace it the same way.
 
-**It shares the field.** The script runs in a subshell and never exits the
-one it is pasted into, so it goes above another setup script in the same
-field. Put it above the intelligence hub's, whose last line exits.
+**One paste holds both.** `INTELLIGENCE=` appends the hub's script, printed
+by the hub's own renderer from a shallow clone of that tag, so its pins are
+the ones `make cloud-setup` in the hub gives. It comes last, because its last
+line exits, and this one runs in a subshell that never does. Leave
+`INTELLIGENCE=` out to print this repository's script alone.
 
 The copy in this folder keeps placeholders where the pins go, and installs
 nothing until they are filled.

@@ -155,6 +155,85 @@ class PrintCloudSetupTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn('usage:', result.stderr)
 
+    def test_refuses_a_flag_it_does_not_know(self) -> None:
+        self.release.tag('v1.2.3')
+        for args in (('v1.2.3', '--hub', 'v0.1.0'), ('v1.2.3', '--intelligence', '0.1.0'),
+                     ('v1.2.3', '--intelligence')):
+            with self.subTest(args=args):
+                result = self.release.run(*args)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn('usage:', result.stderr)
+
+
+# The hub's renderer, standing in for tannergolden/intelligence's: it prints a
+# setup script that names its release, leaves a marker, and ends by exiting.
+HUB_RENDERER = """import sys
+assert sys.argv[1:3] == ['--setup', sys.argv[2]], sys.argv
+print('#!/usr/bin/env bash')
+print('# the hub setup')
+print(f"HUB_VERSION='{sys.argv[2]}'")
+print('printf hub > "$HUB_MARKER"')
+print('exit 0')
+"""
+
+
+class IntelligenceHubTests(unittest.TestCase):
+    """`--intelligence` appends the hub's script, printed by the hub's renderer at its tag."""
+
+    def setUp(self) -> None:
+        self.release = Release()
+        self.addCleanup(self.release.cleanup)
+        self.hub = pathlib.Path(tempfile.mkdtemp(prefix='cloud-setup-hub-'))
+        self.addCleanup(shutil.rmtree, self.hub, True)
+        for args in (('init', '-q', '.'), ('config', 'user.name', 'Test'),
+                     ('config', 'user.email', 'test@example.invalid'), ('config', 'commit.gpgsign', 'false'),
+                     ('config', 'tag.gpgsign', 'false')):
+            subprocess.run(['git', *args], cwd=self.hub, check=True, capture_output=True)
+        renderer = self.hub / '.github' / 'scripts' / 'render.py'
+        renderer.parent.mkdir(parents=True)
+        renderer.write_text(HUB_RENDERER, encoding='utf-8')
+        for args in (('add', '-A'), ('commit', '-q', '-m', 'release'), ('tag', 'v0.9.0')):
+            subprocess.run(['git', *args], cwd=self.hub, check=True, capture_output=True)
+
+    def run_printer(self, *args: str) -> subprocess.CompletedProcess[str]:
+        env = dict(os.environ, INTELLIGENCE_REPO=self.hub.as_uri())
+        return subprocess.run([sys.executable, '.github/scripts/print-cloud-setup.py', *args],
+                              cwd=self.release.root, env=env, capture_output=True, text=True, check=False)
+
+    def test_appends_the_hubs_script_after_this_one(self) -> None:
+        self.release.tag('v1.2.3')
+        result = self.run_printer('v1.2.3', '--intelligence', 'v0.9.0')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("VERSION='v1.2.3'", result.stdout)
+        self.assertIn("HUB_VERSION='v0.9.0'", result.stdout)
+        self.assertLess(result.stdout.index("VERSION='v1.2.3'"), result.stdout.index("HUB_VERSION='v0.9.0'"))
+        self.assertEqual(result.stdout.count('#!'), 1, 'one shebang for the whole paste')
+        self.assertTrue(result.stdout.startswith('#!'))
+        self.assertTrue(result.stdout.rstrip().endswith('exit 0'))
+
+    def test_the_one_paste_runs_both(self) -> None:
+        self.release.write('toolchain/install.sh', STAND_IN)
+        self.release.tag('v1.2.3')
+        printed = self.run_printer('v1.2.3', '--intelligence', 'v0.9.0')
+        self.assertEqual(printed.returncode, 0, printed.stderr)
+        pasted = self.release.root / 'pasted.sh'
+        pasted.write_text(printed.stdout, encoding='utf-8')
+        marker = self.release.root / 'installer-ran'
+        hub_marker = self.release.root / 'hub-ran'
+        env = dict(os.environ, ENVIRONMENT_BASE=self.release.serve('v1.2.3').as_uri(), MARKER=str(marker),
+                   HUB_MARKER=str(hub_marker))
+        result = subprocess.run(['bash', str(pasted)], env=env, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(marker.exists(), result.stderr)
+        self.assertTrue(hub_marker.exists(), result.stderr)
+
+    def test_refuses_a_hub_tag_it_cannot_fetch(self) -> None:
+        self.release.tag('v1.2.3')
+        result = self.run_printer('v1.2.3', '--intelligence', 'v9.9.9')
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('no tag v9.9.9', result.stderr)
+        self.assertEqual(result.stdout, '')
+
 
 if __name__ == '__main__':
     unittest.main()

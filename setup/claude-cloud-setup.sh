@@ -24,8 +24,9 @@
 # of the step it is on.
 #
 # It runs in a subshell and never exits the script it is pasted into, so it
-# can share the field with another setup script. Paste it above one that
-# ends by exiting, as the intelligence hub's does.
+# can share the field with another setup script. `make cloud-setup
+# VERSION=vX.Y.Z INTELLIGENCE=vX.Y.Z` prints it with the intelligence hub's
+# after it, which ends by exiting, as one paste.
 
 (
   VERSION='@VERSION@'

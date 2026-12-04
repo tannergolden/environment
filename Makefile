@@ -41,5 +41,5 @@ lock: ## Recompile both locks from their pins, after changing one (needs uv and 
 		--quiet --custom-compile-command 'make lock' --output-file toolchain/requirements.txt
 	cd toolchain && npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 
-cloud-setup: ## Print the Claude cloud setup script, pinned to VERSION
-	@$(PYTHON) .github/scripts/print-cloud-setup.py $(VERSION)
+cloud-setup: ## Print the Claude cloud setup script, pinned to VERSION, and the hub's at INTELLIGENCE
+	@$(PYTHON) .github/scripts/print-cloud-setup.py $(VERSION) $(if $(INTELLIGENCE),--intelligence $(INTELLIGENCE))
