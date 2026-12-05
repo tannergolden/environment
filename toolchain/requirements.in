@@ -2,7 +2,7 @@
 # install, and the PyYAML the repository's scripts pin.
 # toolchain/requirements.txt is compiled from this file: see
 # toolchain/README.md before changing a line.
-PyYAML==6.0.3
+PyYAML==6.0.4
 pytest==9.1.1
 ruff==0.15.8
 zizmor==1.26.1
