@@ -5,7 +5,7 @@
   "description": "The Node tools the image, a cloud session and the toolchain action install, at exact versions. See README.md.",
   "license": "MIT",
   "dependencies": {
-    "markdownlint-cli2": "0.24.0",
+    "markdownlint-cli2": "0.24.2",
     "prettier": "3.8.1"
   }
 }
